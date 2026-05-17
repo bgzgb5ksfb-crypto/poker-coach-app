@@ -46,6 +46,12 @@ export const useAppStore = create(
         },
       })),
 
+      updateHandInHistory: (handId, updates) => set((state) => ({
+        handHistory: state.handHistory.map(h =>
+          h.id === handId ? { ...h, ...updates } : h
+        ),
+      })),
+
       updateSetting: (key, value) => set((state) => ({
         settings: { ...state.settings, [key]: value },
       })),

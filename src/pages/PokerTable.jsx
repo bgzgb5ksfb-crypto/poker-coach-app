@@ -25,6 +25,7 @@ export default function PokerTable() {
   const [gameActive, setGameActive] = useState(false);
   const [handResult, setHandResult] = useState(null);
   const [betSlider, setBetSlider] = useState(20);
+  const [handMoves, setHandMoves] = useState([]);
 
   const startNewHand = useCallback(() => {
     const newDeck = createDeck();
@@ -58,6 +59,7 @@ export default function PokerTable() {
     setHandResult(null);
     setGameActive(true);
     setBetSlider(20);
+    setHandMoves([]);
 
     const updatedOpponents = oppHands.map((opp, i) => ({
       ...opp,
@@ -69,6 +71,7 @@ export default function PokerTable() {
     if (settings.aiCoachEnabled) {
       const advice = getAIAdvice(hand, [], blinds.small + blinds.big, blinds.big, 'BB', skillLevel, 'preflop');
       setAiAdvice(advice);
+      setHandMoves([{ phase: 'preflop', action: 'dealt', advice, communityCards: [], pot: blinds.small + blinds.big }]);
     }
   }, [dealerPos, gameType, skillLevel, settings.aiCoachEnabled]);
 
@@ -82,6 +85,9 @@ export default function PokerTable() {
   };
 
   const handleFold = () => {
+    const advice = getAIAdvice(playerHand, communityCards, pot, currentBet, 'BTN', skillLevel, phase);
+    const move = { phase, action: 'fold', advice, communityCards: [...communityCards], pot };
+    setHandMoves(prev => [...prev, move]);
     setGameActive(false);
     setGameMessage('You folded');
     setHandResult({ won: false, chipsWon: -currentBet, action: 'fold' });
@@ -95,12 +101,16 @@ export default function PokerTable() {
       chipsWon: -currentBet,
       timestamp: new Date().toISOString(),
       gameType,
+      moves: [...handMoves, move],
     });
     setTimeout(startNewHand, 2000);
   };
 
   const handleCall = () => {
     const callAmount = currentBet;
+    const advice = getAIAdvice(playerHand, communityCards, pot, currentBet, 'BTN', skillLevel, phase);
+    const move = { phase, action: 'call', amount: callAmount, advice, communityCards: [...communityCards], pot };
+    setHandMoves(prev => [...prev, move]);
     setPlayerChips(prev => prev - callAmount);
     setPot(prev => prev + callAmount);
     nextPhase();
@@ -109,6 +119,9 @@ export default function PokerTable() {
   const handleRaise = () => {
     const raiseAmount = betSlider;
     const total = raiseAmount;
+    const advice = getAIAdvice(playerHand, communityCards, pot, currentBet, 'BTN', skillLevel, phase);
+    const move = { phase, action: 'raise', amount: total, advice, communityCards: [...communityCards], pot };
+    setHandMoves(prev => [...prev, move]);
     setPlayerChips(prev => prev - total);
     setPot(prev => prev + total);
     setCurrentBet(total);
@@ -116,6 +129,9 @@ export default function PokerTable() {
   };
 
   const handleCheck = () => {
+    const advice = getAIAdvice(playerHand, communityCards, pot, currentBet, 'BTN', skillLevel, phase);
+    const move = { phase, action: 'check', advice, communityCards: [...communityCards], pot };
+    setHandMoves(prev => [...prev, move]);
     nextPhase();
   };
 
@@ -173,6 +189,7 @@ export default function PokerTable() {
       handRank: playerResult.name,
       timestamp: new Date().toISOString(),
       gameType,
+      moves: handMoves,
     });
 
     setTimeout(() => {
@@ -291,23 +308,18 @@ export default function PokerTable() {
         </div>
 
         {showCoach && settings.aiCoachEnabled && (
-          <div className="coach-panel animate-slide-in">
-            <div className="coach-header">
-              <Brain size={18} />
+          <div className="coach-popup animate-fade-in">
+            <div className="coach-popup-header">
+              <Brain size={16} />
               <span>AI Coach</span>
               <span className="skill-badge">{skillLevel}</span>
+              <button className="coach-close" onClick={() => setShowCoach(false)}>×</button>
             </div>
-            <div className="coach-stats">
-              <div className="coach-stat">
-                <span>Equity</span>
-                <span className="value" style={{ color: equity > 50 ? '#10b981' : '#ef4444' }}>{equity?.toFixed(1)}%</span>
-              </div>
-              <div className="coach-stat">
-                <span>Pot Odds</span>
-                <span className="value">{potOdds.toFixed(1)}%</span>
-              </div>
+            <div className="coach-popup-stats">
+              <span>Equity: <strong style={{ color: equity > 50 ? '#10b981' : '#ef4444' }}>{equity?.toFixed(1)}%</strong></span>
+              <span>Pot Odds: <strong>{potOdds.toFixed(1)}%</strong></span>
             </div>
-            <div className="coach-advice">
+            <div className="coach-popup-advice">
               {aiAdvice.map((tip, i) => (
                 <div key={i} className="advice-item">
                   <span className="advice-bullet">•</span>
